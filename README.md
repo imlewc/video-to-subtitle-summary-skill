@@ -10,6 +10,30 @@
 - **网页版**：直接打开 [https://top9.cc](https://top9.cc/?utm_source=github&utm_medium=readme_online&utm_campaign=video-to-subtitle-summary)，注册即送 **100 积分**
 - **微信小程序**：微信搜索「**琢片**」，粘贴抖音/小红书/B 站链接即可提取字幕、摘要与下载直链
 
+## 更多接入方式：远程 MCP Server / 官方 CLI / Coze & Dify 一键导入
+
+除了本地 Python Skill，**i琢片（top9.cc）** 现已全面开放免本地环境的多生态接入（同一账号余额与任务历史互通）：
+
+1. **远程 HTTP MCP Server（v2.1，10 大工具，免本地安装）**
+   ```bash
+   claude mcp add --transport http ai-douyin https://top9.cc/api/mcp \
+     --header "Authorization: Bearer $AI_DOUYIN_API_KEY"
+   ```
+   支持 `analyze_video`（可选 `mode="transcript_only"`，**8 积分/分钟**，命中全局跨用户缓存单次直出逐字稿）、`batch_analyze_videos`（单次最多 20 条）、`manage_author_watchlist`（对标抖音博主后台免费定时巡检 + 飞书群推送）等 10 个工具。详见 [MCP 接入文档](https://top9.cc/developers/mcp?utm_source=github&utm_medium=readme_mcp&utm_campaign=video-to-subtitle-summary) 与标准清单 [`/.well-known/mcp/server.json`](https://top9.cc/.well-known/mcp/server.json)。
+
+2. **官方 Go CLI（免 Python，终端微信扫码登录）**
+   ```bash
+   curl -fsSL https://top9.cc/cli/install.sh | sh
+   ```
+   项目地址：[imlewc/izhuopian-cli](https://github.com/imlewc/izhuopian-cli) — 内置 `izhuopian spy`（对标抖音博主一键扒号 Top N 拆解）、批量极速逐字稿、无水印原片下载与 `izhuopian mcp install --target all` 一键配置 Claude / Cursor。
+
+3. **Coze（扣子）/ Dify / FastGPT / ChatGPT Actions / n8n 零代码导入**
+   直接导入公开 OpenAPI 3.0.3 Schema（免登录、扁平结构无 `anyOf`、含完整响应字段定义）：
+   ```text
+   https://top9.cc/openapi-plugin.json
+   ```
+   鉴权方式选择 **Bearer Token**（填入你的 API Key，亦兼容 `X-API-Key` 请求头），10 秒生成 8 个视频工具。
+
 ## 复制给 Agent，一句话安装使用
 
 将下面这段话复制给 Codex / Claude Code 等能操作本地环境的 Agent，替换末尾的链接即可：
@@ -23,7 +47,9 @@
 | 能力 | 适用场景 | 依赖要求 | 计费（1 元 = 100 积分） |
 | --- | --- | --- | --- |
 | **云端一站式分析（推荐）** | 抖音/小红书/B 站/X 视频摘要、完整转录、**抖音评论区痛点洞察** | 仅需 Python 3 + `AI_DOUYIN_API_KEY`（**免装 FFmpeg / Whisper**） | **10 积分/分钟**（最低 10 积分；抖音评论洞察 +10 积分） |
+| **极速纯逐字稿（缓存秒出）** | 跳过 AI 总结只提逐字稿，命中全局缓存单次直出，适合批量喂给 Agent/Coze/Dify | 远程 MCP / REST API / 官方 CLI | **8 积分/分钟**（命中缓存秒出） |
 | **抖音博主主页批量获取** | 拉取对标博主最新/最热作品列表与点赞/评论数据，批量拆解口播 | 仅需 Python 3 + `AI_DOUYIN_API_KEY` | **5 积分/次** |
+| **对标博主自动监控** | 后台定时巡检竞品抖音号，上新自动拆解文案并推送飞书群 | 网页版 / 远程 MCP / OpenAPI | 建基线 **5 积分**，定时巡检免费 |
 | **直链解析 + 本地 SRT** | 需要导出可编辑 `.srt` 字幕、剪辑对齐、或本地 `.mp4`/`.mp3` 转写 | Python 3 + FFmpeg + `faster-whisper` | 在线直链解析 **10 积分/次**；本地文件无 API 费用 |
 | **YouTube 字幕直抓** | 抓取 YouTube 人工/自动字幕并总结 | `yt-dlp` | 无 API 费用 |
 
