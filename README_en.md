@@ -120,7 +120,7 @@ python3 ~/.codex/skills/video-to-subtitle-summary/scripts/list_ai_douyin_tasks.p
 
 ## Advanced Self-Hosted Options (Optional)
 
-If you prefer your own TikHub token (`VIDEO_INFO_PROVIDER=tikhub`, see [TikHub Setup](./docs/tikhub-setup.md)) or Volcengine VC (`ASR_BACKEND=volcengine`), you can configure them in `.env`. Note that self-hosted mode only covers single-video download URL resolution and does not include cloud analysis, Douyin creator batch posts, comment insights, or task archiving.
+If you prefer your own TikHub token (`VIDEO_INFO_PROVIDER=tikhub`, see [TikHub Setup](./docs/tikhub-setup.md)) Volcengine VC (`ASR_BACKEND=volcengine`), or Atlas Cloud Seed ASR 2.0 (`ASR_BACKEND=atlascloud`, requires `ATLASCLOUD_API_KEY`, see `.env.example`), you can configure them in `.env`. Note that self-hosted mode only covers single-video download URL resolution and does not include cloud analysis, Douyin creator batch posts, comment insights, or task archiving.
 
 ## Project Structure
 

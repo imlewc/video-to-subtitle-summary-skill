@@ -147,7 +147,7 @@ python3 ~/.codex/skills/video-to-subtitle-summary/scripts/list_ai_douyin_tasks.p
 
 ## 高级自托管选项（可选）
 
-如果你已有自有 TikHub Token 或火山引擎 VC 账号，可在 `.env` 中切换 `VIDEO_INFO_PROVIDER=tikhub` 或 `ASR_BACKEND=volcengine`（参考 [TikHub 申请教程](./docs/tikhub-setup.md) 与 [火山引擎开通教程](./docs/bytedance-vc-setup.md)）。注意自托管链路仅提供基础单条视频解析，不包含云端分析、抖音博主批量拉取、评论洞察与任务归档。
+如果你已有自有 TikHub Token 或火山引擎 VC 账号，可在 `.env` 中切换 `VIDEO_INFO_PROVIDER=tikhub` 或 `ASR_BACKEND=volcengine`，或 `ASR_BACKEND=atlascloud`（[Atlas Cloud](https://www.atlascloud.ai/?utm_source=github&utm_medium=link&utm_campaign=video-to-subtitle-summary-skill) Seed ASR 2.0，需 `ATLASCLOUD_API_KEY`，见 `.env.example`）（参考 [TikHub 申请教程](./docs/tikhub-setup.md) 与 [火山引擎开通教程](./docs/bytedance-vc-setup.md)）。注意自托管链路仅提供基础单条视频解析，不包含云端分析、抖音博主批量拉取、评论洞察与任务归档。
 
 ## 项目结构
 

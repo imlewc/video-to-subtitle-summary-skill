@@ -12,7 +12,7 @@ args: <video_url_or_creator_url_or_file_path> - 视频链接、抖音博主主�
 
 1. **云端一站式分析（零本地依赖，推荐快速出结果 / 抖音评论洞察）**：调用 `scripts/analyze_video_cloud.py`（`POST /api/v1/analysis` + 轮询 `GET /api/v1/analysis/:id`），免装 FFmpeg 和 `faster-whisper`，直接输出 AI 摘要、完整字幕和**抖音评论区洞察**。
 2. **抖音博主主页批量拆解**：调用 `scripts/fetch_douyin_user_posts.py`（`POST /api/v1/douyin/user-post-videos`），按最新或最热拉取博主近期作品列表与数据，再批量对爆款视频做云端分析或本地转写。
-3. **直链解析 + 本地/云端字幕转写**：调用 i琢片 `POST /api/v1/video/download-url` 解析抖音/小红书/B 站直链下载到本地，再走默认 `faster-whisper` 或 `volcengine` 出 `.srt` 与 `.txt`，最后由 Agent 总结。
+3. **直链解析 + 本地/云端字幕转写**：调用 i琢片 `POST /api/v1/video/download-url` 解析抖音/小红书/B 站直链下载到本地，再走默认 `faster-whisper`、`atlascloud` 或 `volcengine` 出 `.srt` 与 `.txt`，最后由 Agent 总结。
 
 YouTube 链接优先使用 `yt-dlp` 直接抓取原生或自动字幕；本地音视频跳过直链解析。
 
@@ -35,6 +35,7 @@ YouTube 链接优先使用 `yt-dlp` 直接抓取原生或自动字幕；本地�
 | **jq / curl** | 本地直链解析脚本与 JSON 提取 | 本地解析路径需要 |
 | **FFmpeg / faster-whisper** | 本地提取音频与语音转文字（走云端模式 `analyze_video_cloud.py` 时可免装） | 仅本地转写路径需要 |
 | **yt-dlp** | 抓取 YouTube 字幕；B 站备用下载 | 仅 B 站备用或 YouTube 需要 |
+| **Atlas Cloud API Key** | 云端语音转文字 | 仅 `ASR_BACKEND=atlascloud` 时需要 |
 | **字节跳动 VC API** | 云端火山引擎 ASR | 仅 `ASR_BACKEND=volcengine` 时需要 |
 
 ## 环境变量
@@ -51,6 +52,10 @@ FW_MODEL_SIZE="small"
 FW_DEVICE="auto"
 FW_COMPUTE_TYPE=""
 FW_PYTHON=""
+
+ATLASCLOUD_API_KEY="your_atlascloud_api_key"
+ATLASCLOUD_ASR_MODEL="bytedance/seed-asr-2.0"
+ATLASCLOUD_API_BASE="https://api.atlascloud.ai/api/v1"
 
 BYTEDANCE_VC_TOKEN="your_token"
 BYTEDANCE_VC_APPID="your_appid"
@@ -117,6 +122,11 @@ VIDEO_INFO_PROVIDER="$(read_env VIDEO_INFO_PROVIDER)"
 [ -z "$VIDEO_INFO_PROVIDER" ] && VIDEO_INFO_PROVIDER="ai-douyin"
 AI_DOUYIN_API_KEY="$(read_env AI_DOUYIN_API_KEY)"
 TIKHUB_TOKEN="$(read_env TIKHUB_TOKEN)"
+ATLASCLOUD_API_KEY="$(read_env ATLASCLOUD_API_KEY)"
+ATLASCLOUD_ASR_MODEL="$(read_env ATLASCLOUD_ASR_MODEL)"
+[ -z "$ATLASCLOUD_ASR_MODEL" ] && ATLASCLOUD_ASR_MODEL="bytedance/seed-asr-2.0"
+ATLASCLOUD_API_BASE="$(read_env ATLASCLOUD_API_BASE)"
+[ -z "$ATLASCLOUD_API_BASE" ] && ATLASCLOUD_API_BASE="https://api.atlascloud.ai/api/v1"
 BYTEDANCE_VC_TOKEN="$(read_env BYTEDANCE_VC_TOKEN)"
 BYTEDANCE_VC_APPID="$(read_env BYTEDANCE_VC_APPID)"
 FW_PYTHON="$(read_env FW_PYTHON)"
@@ -153,6 +163,8 @@ if [ "$ASR_BACKEND" = "faster-whisper" ]; then
 import faster_whisper
 import ctranslate2
 PY
+elif [ "$ASR_BACKEND" = "atlascloud" ]; then
+  [ -z "$ATLASCLOUD_API_KEY" ] && MISSING="$MISSING ATLASCLOUD_API_KEY"
 elif [ "$ASR_BACKEND" = "volcengine" ]; then
   [ -z "$BYTEDANCE_VC_TOKEN" ] && MISSING="$MISSING BYTEDANCE_VC_TOKEN"
   [ -z "$BYTEDANCE_VC_APPID" ] && MISSING="$MISSING BYTEDANCE_VC_APPID"
@@ -336,6 +348,24 @@ curl -s -X POST "https://openspeech.bytedance.com/api/v1/vc/submit?appid=$BYTEDA
 ```
 
 随后轮询 `https://openspeech.bytedance.com/api/v1/vc/query?appid=$BYTEDANCE_VC_APPID&id={TASK_ID}`，提取 `text.txt` 与 `subtitle.srt`。
+
+**方案 C：`ASR_BACKEND=atlascloud`**
+
+使用 Atlas Cloud 的 Seed ASR 2.0 转写本地音频。helper 会先上传音频，再提交一次生成请求；生成请求不会自动重试。随后只对 prediction GET 使用有界退避轮询。
+
+```bash
+SKILL_DIR="${SKILL_DIR:-$HOME/.codex/skills/video-to-subtitle-summary}"
+[ -d "$SKILL_DIR" ] || SKILL_DIR="$HOME/.claude/skills/video-to-subtitle-summary"
+python3 "$SKILL_DIR/scripts/transcribe_atlascloud.py" \
+  /tmp/video_analysis/{VIDEO_ID}/audio.mp3 \
+  --output-dir /tmp/video_analysis/{VIDEO_ID}
+```
+
+说明：
+- 必须通过环境变量或 `.env` 配置 `ATLASCLOUD_API_KEY`，不要把 Key 写入命令、日志或仓库
+- `ATLASCLOUD_ASR_MODEL` 可选，默认 `bytedance/seed-asr-2.0`；覆盖值需兼容同一 `audio_url` 请求结构
+- helper 接受 `mp3`、`wav`、`ogg` 或 `raw` 音频，并固定生成 `subtitle.srt` 和 `text.txt`
+- Atlas Cloud 是可选后端，不改变默认的本地 `faster-whisper` 流程
 
 ### 步骤 5：AI 生成总结
 
